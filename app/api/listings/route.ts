@@ -1,5 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { listListings, ListListingsFilters } from '@/lib/listListings';
+import { NextRequest, NextResponse } from "next/server";
+import {
+  listListings,
+  type ListListingsFilters,
+  createListing,
+} from "@/lib/listings";
+import type { CreateListingInput } from "@/types/listing";
 
 export async function GET(req: NextRequest) {
 	try {
@@ -28,9 +33,26 @@ export async function GET(req: NextRequest) {
 	} catch (error) {
 		console.error('Error fetching listings:', error);
 		return NextResponse.json(
-		  { error: 'Failed to fetch listings' },
-		  { status: 500 }
+			{ error: 'Failed to fetch listings' },
+			{ status: 500 }
 		);
-	  }
+	}
 }
+
+	export async function POST(req: NextRequest) {
+		try {
+			const body = (await req.json()) as CreateListingInput;
+	
+			const newListing = await createListing(body as any);
+	
+			return NextResponse.json(newListing, { status: 201 });
+		} catch (error) {
+			console.error("Error creating listing:", error);
+			return NextResponse.json(
+				{ error: "Failed to create listing" },
+				{ status: 500 }
+			);
+		}
+	}
+
 
