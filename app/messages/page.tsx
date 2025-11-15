@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase/client';
 import { useSearchParams } from 'next/navigation';
 import type {
@@ -41,7 +41,7 @@ type MessageRow = {
   created_at: string;
 };
 
-export default function MessagesPage() {
+function MessagesPageContent() {
   const [userId, setUserId] = useState<string | null>(null);
   const [userChecked, setUserChecked] = useState(false);
   const [message, setMessage] = useState('');
@@ -762,5 +762,19 @@ export default function MessagesPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function MessagesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          <p className="text-zinc-600 dark:text-zinc-400">Loading...</p>
+        </div>
+      }
+    >
+      <MessagesPageContent />
+    </Suspense>
   );
 }
