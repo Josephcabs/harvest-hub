@@ -1,10 +1,6 @@
-import { supabase } from "@/lib/supabase";
-import type {
-  Listing,
-  ListingStatus,
-  CreateListingInput,
-  UpdateListingInput,
-} from "@/types/listing";
+import { supabase } from "@/lib/supabase/client";
+import type { Listing, ListingStatus } from "@/lib/supabase/types";
+import { CreateListingInput, UpdateListingInput } from "@/types/listing";
 
 export async function uploadListingImage(
   file: File | Blob | ArrayBuffer,
@@ -29,7 +25,7 @@ export async function uploadListingImage(
   const fileBlob = file instanceof ArrayBuffer ? new Blob([file]) : file;
 
   const { data, error } = await supabase.storage
-    .from("listings.posts.pictures") //storage bucket name HERE
+    .from("listings.posts.pictures")
     .upload(filePath, fileBlob, {
       cacheControl: "3600",
       upsert: false,
@@ -49,11 +45,8 @@ export async function createListing(input: CreateListingInput & { image?: File |
   const missingFields: string[] = [];
   
   if (!input.title) missingFields.push("title is required");
-  if (input.quantity === undefined || input.quantity === null) missingFields.push("quantity is required");
-  if (!input.zipcode) missingFields.push("zipcode is required");
   if (!input.category) missingFields.push("category is required");
-  if (!input.instructions) missingFields.push("instructions is required");
-  if (!input.image_url && !input.image) missingFields.push("image or image_url is required");
+  if (!input.posted_by_id) missingFields.push("posted_by_id is required");
 
   if (missingFields.length > 0) throw new Error(missingFields.join(", "));
   
@@ -63,26 +56,18 @@ export async function createListing(input: CreateListingInput & { image?: File |
     imageUrl = await uploadListingImage(input.image);
   }
   
-  if (!imageUrl) throw new Error("Image URL is required");
-  
-  const now = new Date().toISOString();
-  
   const { data, error } = await supabase
-    .from("listing")
+    .from("listings")
     .insert({
-      posted_by: input.posted_by ?? "mock-user-id",
+      posted_by_id: input.posted_by_id!,
       title: input.title!,
-      quantity: input.quantity!,
+      quantity: input.quantity ?? null,
       category: input.category!,
-      description: input.description ?? "",
-      image_url: imageUrl, 
-      claimed_by: null,
-      zipcode: input.zipcode!,
-      instructions: input.instructions!,
+      description: input.description ?? null,
+      image_url: imageUrl ?? null,
+      zipcode: input.zipcode ?? null,
+      instructions: input.instructions ?? null,
       status: "available" as ListingStatus,
-      created_at: now,
-      updated_at: now,
-      claimed_at: null,
     })
     .select()
     .single();
@@ -93,11 +78,11 @@ export async function createListing(input: CreateListingInput & { image?: File |
   return data as Listing;
 }
 
-export async function deleteListing(_id: string) {
+export async function deleteListing(id: string) {
   const { data, error } = await supabase
-    .from("listing")
+    .from("listings")
     .delete()
-    .eq("_id", _id)
+    .eq("id", id)
     .select()
     .single();
 
@@ -107,19 +92,18 @@ export async function deleteListing(_id: string) {
 }
 
 export async function updateListing(input: UpdateListingInput) {
-  const { _id, ...rest } = input;
+  const { id, ...rest } = input;
   
   const updateData = {
     ...Object.fromEntries(
       Object.entries(rest).filter(([_, value]) => value !== undefined)
     ),
-    updated_at: new Date().toISOString(),
   };
 
   const { data, error } = await supabase
-    .from("listing")
+    .from("listings")
     .update(updateData)
-    .eq("_id", _id)
+    .eq("id", id)
     .select()
     .single();
 

@@ -1,14 +1,14 @@
 export type ListingStatus = "available" | "claimed" | "completed";
 
 export interface Listing {
-  _id: string;
-  posted_by: string;
+  id: string;
+  posted_by_id: string;
   title: string;
   quantity: number;
   category: string;
   description: string;
   image_url: string;
-  claimed_by: string | null;
+  claimed_by_id: string | null;
   zipcode: string;
   instructions: string;
   status: ListingStatus;
@@ -18,7 +18,7 @@ export interface Listing {
 }
 
 export interface CreateListingInput {
-  posted_by?: string;
+  posted_by_id?: string;
   title?: string;
   quantity?: number;
   category?: string;
@@ -29,8 +29,8 @@ export interface CreateListingInput {
 }
 
 export interface UpdateListingInput {
-  _id: string;
-  posted_by?: string;
+  id: string;
+  posted_by_id?: string;
   title?: string;
   quantity?: number;
   category?: string;
@@ -39,7 +39,7 @@ export interface UpdateListingInput {
   zipcode?: string;
   instructions?: string;
   status?: ListingStatus;
-  claimed_by?: string | null;
+  claimed_by_id?: string | null;
   claimed_at?: string | null;
 }
 
