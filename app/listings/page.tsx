@@ -1,28 +1,32 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase/client';
-import type { Listing, Profile } from '@/lib/supabase/types';
+import type { Listing } from '@/lib/supabase/types';
 import Link from 'next/link';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
 
 export default function ListingsPage() {
   const [listings, setListings] = useState<Listing[]>([]);
+  const [filteredListings, setFilteredListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [formData, setFormData] = useState({
-    title: '',
-    quantity: '',
+  const [filters, setFilters] = useState({
     category: '',
-    description: '',
     zipcode: '',
-    instructions: '',
+    status: 'available'
   });
 
   useEffect(() => {
     checkUser();
     loadListings();
   }, []);
+
+  useEffect(() => {
+    applyFilters();
+  }, [listings, filters]);
 
   const checkUser = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -33,7 +37,7 @@ export default function ListingsPage() {
     try {
       const response = await fetch('/api/listings');
       const { listings } = await response.json();
-      setListings(listings);
+      setListings(listings || []);
     } catch (error: any) {
       console.error('Error loading listings:', error);
     } finally {
@@ -41,41 +45,22 @@ export default function ListingsPage() {
     }
   };
 
-  const handleCreateListing = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
+  const applyFilters = () => {
+    let filtered = [...listings];
 
-    try {
-      const { data, error } = await supabase
-        .from('listings')
-        .insert({
-          posted_by_id: user.id,
-          title: formData.title,
-          quantity: formData.quantity ? parseInt(formData.quantity) : null,
-          category: formData.category,
-          description: formData.description || null,
-          zipcode: formData.zipcode || null,
-          instructions: formData.instructions || null,
-          status: 'available',
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      setListings([data, ...listings]);
-      setFormData({
-        title: '',
-        quantity: '',
-        category: '',
-        description: '',
-        zipcode: '',
-        instructions: '',
-      });
-      setShowCreateForm(false);
-    } catch (error: any) {
-      alert('Error creating listing: ' + error.message);
+    if (filters.category) {
+      filtered = filtered.filter(l => l.category.toLowerCase().includes(filters.category.toLowerCase()));
     }
+
+    if (filters.zipcode) {
+      filtered = filtered.filter(l => l.zipcode?.includes(filters.zipcode));
+    }
+
+    if (filters.status) {
+      filtered = filtered.filter(l => l.status === filters.status);
+    }
+
+    setFilteredListings(filtered);
   };
 
   const handleClaimListing = async (listingId: string) => {
@@ -108,182 +93,226 @@ export default function ListingsPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'available':
-        return 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-200';
+        return 'bg-[#4a7c2e] text-white';
       case 'claimed':
-        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200';
+        return 'bg-[#d4a574] text-[#1a2e1a]';
       case 'completed':
-        return 'bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-200';
+        return 'bg-[#f5f1ed] text-[#1a2e1a] border border-[#e8dcc8]';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-[#f5f1ed] text-[#1a2e1a]';
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'available':
+        return 'Available';
+      case 'claimed':
+        return 'Claimed';
+      case 'completed':
+        return 'Completed';
+      default:
+        return status;
     }
   };
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-zinc-600 dark:text-zinc-400">Loading listings...</p>
+      <div className="flex min-h-screen flex-col bg-[#fefcfb]">
+        <Header />
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-[#1a2e1a]/60">Loading listings...</p>
+        </div>
+        <Footer />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-black py-8 px-4">
-      <div className="mx-auto max-w-4xl">
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-black dark:text-zinc-50">Food Listings</h1>
-            <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-              Browse available food items or create your own listing
-            </p>
+    <div className="flex min-h-screen flex-col bg-[#fefcfb]">
+      <Header />
+
+      <main className="flex-1">
+        <div className="bg-gradient-to-br from-[#f5f1ed] to-white py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h1 className="text-3xl font-bold text-[#1a2e1a] sm:text-4xl">
+                  Browse Nearby Surplus Food
+                </h1>
+                <p className="mt-2 text-[#1a2e1a]/70">
+                  Connect with neighbors sharing surplus produce, meals, and pantry items
+                </p>
+              </div>
+              {user ? (
+                <Link
+                  href="/listings/create"
+                  className="rounded-lg bg-[#2d5016] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[#4a7c2e] self-start sm:self-auto text-center"
+                >
+                  + Create Listing
+                </Link>
+              ) : (
+                <Link
+                  href="/auth"
+                  className="rounded-lg border border-[#2d5016] px-6 py-3 text-sm font-medium text-[#2d5016] transition-colors hover:bg-[#2d5016] hover:text-white self-start sm:self-auto text-center"
+                >
+                  Sign In to Create Listing
+                </Link>
+              )}
+            </div>
+
+            {/* Filters */}
+            <div className="mb-8 rounded-xl border border-[#e8dcc8] bg-white p-4 shadow-sm">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#1a2e1a]/70 mb-1">Category</label>
+                  <select
+                    value={filters.category}
+                    onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+                    className="block w-full rounded-lg border border-[#e8dcc8] bg-white px-3 py-2 text-sm text-[#1a2e1a] focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/20"
+                  >
+                    <option value="">All Categories</option>
+                    <option value="Produce">Produce</option>
+                    <option value="Prepared meals">Prepared meals</option>
+                    <option value="Pantry items">Pantry items</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1a2e1a]/70 mb-1">Zipcode</label>
+                  <input
+                    type="text"
+                    value={filters.zipcode}
+                    onChange={(e) => setFilters({ ...filters, zipcode: e.target.value })}
+                    className="block w-full rounded-lg border border-[#e8dcc8] bg-white px-3 py-2 text-sm text-[#1a2e1a] focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/20"
+                    placeholder="Filter by zipcode"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1a2e1a]/70 mb-1">Status</label>
+                  <select
+                    value={filters.status}
+                    onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+                    className="block w-full rounded-lg border border-[#e8dcc8] bg-white px-3 py-2 text-sm text-[#1a2e1a] focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/20"
+                  >
+                    <option value="">All Status</option>
+                    <option value="available">Available</option>
+                    <option value="claimed">Claimed</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Listings Grid */}
+            {filteredListings.length === 0 ? (
+              <div className="rounded-xl border border-[#e8dcc8] bg-white p-12 text-center shadow-sm">
+                <p className="text-lg text-[#1a2e1a]/60 mb-2">No listings found</p>
+                <p className="text-sm text-[#1a2e1a]/50">
+                  {listings.length === 0
+                    ? "Be the first to create a listing!"
+                    : "Try adjusting your filters to see more results."}
+                </p>
+                {!user && (
+                  <Link
+                    href="/auth"
+                    className="mt-4 inline-block rounded-lg bg-[#2d5016] px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-[#4a7c2e]"
+                  >
+                    Sign In to Create Listing
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredListings.map((listing, index) => (
+                  <motion.div
+                    key={listing.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: index * 0.05 }}
+                    whileHover={{ y: -5 }}
+                    className="group rounded-xl border border-[#e8dcc8] bg-white p-6 shadow-sm transition-all hover:shadow-lg hover:border-[#d4a574] flex flex-col"
+                  >
+                    <Link href={`/listings/${listing.id}`} className="flex-1 flex flex-col cursor-pointer">
+                      {listing.image_url && (
+                        <div className="mb-4 rounded-lg overflow-hidden aspect-video">
+                          <img
+                            src={listing.image_url}
+                            alt={listing.title}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <h3 className="text-lg font-semibold text-[#1a2e1a] flex-1 group-hover:text-[#2d5016] transition-colors">
+                          {listing.title}
+                        </h3>
+                        <span className={`rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap ${getStatusColor(listing.status)}`}>
+                          {getStatusLabel(listing.status)}
+                        </span>
+                      </div>
+                      
+                      <div className="mb-3">
+                        <span className="inline-block rounded-full bg-[#f5f1ed] px-3 py-1 text-xs font-medium text-[#2d5016]">
+                          {listing.category}
+                        </span>
+                      </div>
+
+                      {listing.description && (
+                        <p className="mb-3 text-sm text-[#1a2e1a]/70 line-clamp-2">
+                          {listing.description}
+                        </p>
+                      )}
+
+                      <div className="space-y-1 mb-4 text-xs text-[#1a2e1a]/60">
+                        {listing.zipcode && (
+                          <p>📍 {listing.zipcode}</p>
+                        )}
+                        {listing.quantity && (
+                          <p>Quantity: {listing.quantity}</p>
+                        )}
+                        {listing.instructions && (
+                          <p className="text-xs text-[#1a2e1a]/60">ℹ️ {listing.instructions}</p>
+                        )}
+                      </div>
+
+                      <div className="pt-4 border-t border-[#e8dcc8] mt-auto">
+                        <p className="text-xs text-[#1a2e1a]/50">
+                          Posted by community member
+                        </p>
+                        <p className="text-xs text-[#1a2e1a]/50 mt-1">
+                          Posted {new Date(listing.created_at).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </p>
+                      </div>
+                    </Link>
+
+                    {listing.status === 'available' && user && user.id !== listing.posted_by_id && (
+                      <div className="pt-4 mt-4 border-t border-[#e8dcc8]">
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleClaimListing(listing.id);
+                          }}
+                          className="w-full rounded-lg bg-[#4a7c2e] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2d5016]"
+                        >
+                          Claim
+                        </button>
+                      </div>
+                    )}
+                  </motion.div>
+                ))}
+              </div>
+            )}
           </div>
-          {user && (
-            <button
-              onClick={() => setShowCreateForm(!showCreateForm)}
-              className="rounded-md bg-black dark:bg-zinc-50 px-4 py-2 text-sm font-medium text-white dark:text-black transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200"
-            >
-              {showCreateForm ? 'Cancel' : '+ New Listing'}
-            </button>
-          )}
         </div>
+      </main>
 
-        {showCreateForm && user && (
-          <form onSubmit={handleCreateListing} className="mb-8 rounded-lg bg-white dark:bg-zinc-900 p-6 shadow">
-            <h2 className="mb-4 text-xl font-semibold text-black dark:text-zinc-50">Create New Listing</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-black dark:text-zinc-50"
-                  placeholder="Fresh tomatoes from garden"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Quantity</label>
-                  <input
-                    type="number"
-                    value={formData.quantity}
-                    onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                    className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-black dark:text-zinc-50"
-                    placeholder="10"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Category *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-black dark:text-zinc-50"
-                    placeholder="produce"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Description</label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-black dark:text-zinc-50"
-                  rows={3}
-                  placeholder="Fresh, organic tomatoes..."
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Zipcode</label>
-                  <input
-                    type="text"
-                    value={formData.zipcode}
-                    onChange={(e) => setFormData({ ...formData, zipcode: e.target.value })}
-                    className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-black dark:text-zinc-50"
-                    placeholder="12345"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Instructions</label>
-                  <input
-                    type="text"
-                    value={formData.instructions}
-                    onChange={(e) => setFormData({ ...formData, instructions: e.target.value })}
-                    className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-black dark:text-zinc-50"
-                    placeholder="Pickup only"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                className="w-full rounded-md bg-black dark:bg-zinc-50 px-4 py-2 text-sm font-medium text-white dark:text-black transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200"
-              >
-                Create Listing
-              </button>
-            </div>
-          </form>
-        )}
-
-        <div className="space-y-4">
-          {listings.length === 0 ? (
-            <div className="rounded-lg bg-white dark:bg-zinc-900 p-8 text-center shadow">
-              <p className="text-zinc-600 dark:text-zinc-400">No listings yet. Be the first to create one!</p>
-            </div>
-          ) : (
-            listings.map((listing) => (
-              <div
-                key={listing.id}
-                className="rounded-lg bg-white dark:bg-zinc-900 p-6 shadow"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-xl font-semibold text-black dark:text-zinc-50">
-                        {listing.title}
-                      </h3>
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs font-medium ${getStatusColor(listing.status)}`}
-                      >
-                        {listing.status}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                      {listing.category} {listing.quantity && `• ${listing.quantity}`}
-                    </p>
-                    {listing.description && (
-                      <p className="mt-2 text-zinc-700 dark:text-zinc-300">{listing.description}</p>
-                    )}
-                    {listing.zipcode && (
-                      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-500">
-                        📍 {listing.zipcode}
-                      </p>
-                    )}
-                    {listing.instructions && (
-                      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-500">
-                        ℹ️ {listing.instructions}
-                      </p>
-                    )}
-                    <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-500">
-                      Posted {new Date(listing.created_at).toLocaleDateString()}
-                    </p>
-                  </div>
-                  {listing.status === 'available' && user && user.id !== listing.posted_by_id && (
-                    <button
-                      onClick={() => handleClaimListing(listing.id)}
-                      className="ml-4 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700"
-                    >
-                      Claim
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+      <Footer />
     </div>
   );
 }
-

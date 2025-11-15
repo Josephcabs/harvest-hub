@@ -1,205 +1,360 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase/client';
+import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
+import { supabase } from '@/lib/supabase/client';
 
 export default function Home() {
   const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
+  const [liveListingsCount, setLiveListingsCount] = useState(0);
 
   useEffect(() => {
     checkUser();
-
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    loadLiveListings();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
     });
-
     return () => subscription.unsubscribe();
   }, []);
 
   const checkUser = async () => {
     try {
-      const { data: { user: currentUser } } = await supabase.auth.getUser();
-      setUser(currentUser);
+      const { data: { user } } = await supabase.auth.getUser();
+      setUser(user);
     } catch (error) {
       console.error('Error checking user:', error);
-    } finally {
-      setLoading(false);
     }
   };
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    router.push('/');
-    router.refresh();
+  const loadLiveListings = async () => {
+    try {
+      const { count, error } = await supabase
+        .from('listings')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'available');
+      
+      if (!error && count !== null) {
+        setLiveListingsCount(count);
+      }
+    } catch (error) {
+      console.error('Error loading listings count:', error);
+    }
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-zinc-600 dark:text-zinc-400">Loading...</p>
-      </div>
-    );
-  }
+  const fadeInUp = {
+    initial: { opacity: 0, y: 30 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.6 }
+  };
+
+  const staggerChildren = {
+    animate: {
+      transition: {
+        staggerChildren: 0.1
+      }
+    }
+  };
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-50 dark:bg-black">
-      {/* Navigation */}
-      <nav className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between">
-            <div className="flex items-center gap-8">
-              <Link href="/" className="text-xl font-bold text-black dark:text-zinc-50">
-                🌾 Harvest Hub
-              </Link>
-              <div className="hidden gap-6 sm:flex">
-                <Link
-                  href="/listings"
-                  className="text-sm font-medium text-zinc-600 transition-colors hover:text-black dark:text-zinc-400 dark:hover:text-zinc-50"
-                >
-                  Listings
-                </Link>
-                {user && (
-                  <Link
-                    href="/profile"
-                    className="text-sm font-medium text-zinc-600 transition-colors hover:text-black dark:text-zinc-400 dark:hover:text-zinc-50"
-                  >
-                    Profile
-                  </Link>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              {user ? (
-                <>
-                  <span className="text-sm text-zinc-600 dark:text-zinc-400">
-                    {user.email}
-                  </span>
-                  <button
-                    onClick={handleSignOut}
-                    className="rounded-md bg-black dark:bg-zinc-50 px-4 py-2 text-sm font-medium text-white dark:text-black transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200"
-                  >
-                    Sign Out
-                  </button>
-                </>
-              ) : (
+    <div className="flex min-h-screen flex-col bg-[#fefcfb]">
+      <Header />
+      
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section className="relative overflow-hidden bg-gradient-to-br from-[#f5f1ed] via-[#fefcfb] to-[#f5f1ed] pt-16 pb-24 sm:pt-24 sm:pb-32">
+          <div className="absolute inset-0 opacity-5">
+            <div className="absolute left-1/4 top-1/4 h-64 w-64 rounded-full bg-[#d4a574] blur-3xl"></div>
+            <div className="absolute right-1/4 bottom-1/4 h-64 w-64 rounded-full bg-[#4a7c2e] blur-3xl"></div>
+          </div>
+          
+          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <motion.div
+              initial="initial"
+              animate="animate"
+              variants={staggerChildren}
+              className="text-center"
+            >
+              <motion.h1
+                variants={fadeInUp}
+                className="text-5xl font-bold tracking-tight text-[#1a2e1a] sm:text-6xl lg:text-7xl"
+              >
+                Connect Surplus Food with
+                <span className="block text-[#2d5016] mt-2">Your Neighbors</span>
+              </motion.h1>
+              
+              <motion.p
+                variants={fadeInUp}
+                className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[#1a2e1a]/80 sm:text-xl"
+              >
+                Harvest Hub is a community-based web application that connects residents with surplus food (produce or prepared meals) to neighbors, volunteers, and local pantries in real time, drastically reducing food waste and addressing local food insecurity.
+              </motion.p>
+
+              <motion.div
+                variants={fadeInUp}
+                className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row"
+              >
                 <Link
                   href="/auth"
-                  className="rounded-md bg-black dark:bg-zinc-50 px-4 py-2 text-sm font-medium text-white dark:text-black transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200"
+                  className="rounded-lg bg-[#2d5016] px-8 py-4 text-base font-semibold text-white shadow-lg transition-all hover:bg-[#4a7c2e] hover:shadow-xl hover:scale-105"
                 >
-                  Sign In
+                  Get Started
                 </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 sm:px-6 lg:px-8">
-        <div className="text-center">
-          <h1 className="text-4xl font-bold tracking-tight text-black dark:text-zinc-50 sm:text-6xl">
-            Welcome to Harvest Hub
-          </h1>
-          <p className="mt-6 text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Share surplus food with your community. Reduce waste, build connections.
-          </p>
-
-          <div className="mt-10 flex items-center justify-center gap-x-6">
-            {user ? (
-              <>
                 <Link
                   href="/listings"
-                  className="rounded-md bg-black dark:bg-zinc-50 px-6 py-3 text-base font-semibold text-white dark:text-black shadow-sm transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="rounded-lg border-2 border-[#2d5016] px-8 py-4 text-base font-semibold text-[#2d5016] transition-all hover:bg-[#2d5016] hover:text-white hover:scale-105"
                 >
-                  Browse Listings
+                  Browse Local Listings
                 </Link>
-                <Link
-                  href="/profile"
-                  className="text-base font-semibold leading-6 text-zinc-900 dark:text-zinc-50"
-                >
-                  View Profile <span aria-hidden="true">→</span>
-                </Link>
-              </>
-            ) : (
-              <Link
-                href="/auth"
-                className="rounded-md bg-black dark:bg-zinc-50 px-6 py-3 text-base font-semibold text-white dark:text-black shadow-sm transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2"
+              </motion.div>
+
+              {/* Live Listings Preview Card */}
+              <motion.div
+                variants={fadeInUp}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.4, duration: 0.5 }}
+                className="mt-12 inline-block"
               >
-                Get Started
-              </Link>
-            )}
+                <div className="rounded-xl border border-[#e8dcc8] bg-white/80 backdrop-blur-sm p-6 shadow-lg">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-3 w-3">
+                      <span className="absolute h-3 w-3 animate-ping rounded-full bg-[#4a7c2e] opacity-75"></span>
+                      <span className="relative h-3 w-3 rounded-full bg-[#4a7c2e]"></span>
+                    </div>
+                    <div className="text-left">
+                      <p className="text-sm font-medium text-[#1a2e1a]/70">Live listings</p>
+                      <p className="text-2xl font-bold text-[#2d5016]">{liveListingsCount}</p>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
           </div>
+        </section>
 
-          {/* Auth Status Card */}
-          <div className="mt-16">
-            <div className="mx-auto max-w-2xl rounded-lg bg-white dark:bg-zinc-900 p-8 shadow-lg">
-              <h2 className="text-2xl font-semibold text-black dark:text-zinc-50">
-                Authentication Status
+        {/* Problem / Solution Section */}
+        <section className="bg-white py-24 sm:py-32">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16 items-center">
+              <motion.div
+                initial={{ opacity: 0, x: -30 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.6 }}
+              >
+                <h2 className="text-3xl font-bold tracking-tight text-[#1a2e1a] sm:text-4xl">
+                  The Problem
+                </h2>
+                <p className="mt-6 text-lg leading-8 text-[#1a2e1a]/80">
+                  Globally, one third of all food produced is wasted, while millions remain food insecure. We're solving a coordination and accessibility problem, not a supply problem.
+                </p>
+                <p className="mt-4 text-lg leading-8 text-[#1a2e1a]/80">
+                  The challenge isn't a lack of food—it's connecting those who have surplus with those who need it, quickly and efficiently, right in our neighborhoods.
+                </p>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, x: 30 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.6 }}
+                className="grid grid-cols-1 gap-6"
+              >
+                <div className="rounded-xl border border-[#e8dcc8] bg-[#f5f1ed] p-6 transition-all hover:shadow-lg hover:border-[#d4a574]">
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#2d5016] text-white">
+                      <span className="text-xl">🏘️</span>
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-[#1a2e1a]">Residents</h3>
+                      <p className="mt-2 text-sm text-[#1a2e1a]/70">
+                        Share your surplus produce, prepared meals, or pantry items with neighbors in need
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="rounded-xl border border-[#e8dcc8] bg-[#f5f1ed] p-6 transition-all hover:shadow-lg hover:border-[#d4a574]">
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#d4a574] text-white">
+                      <span className="text-xl">🤝</span>
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-[#1a2e1a]">Volunteers</h3>
+                      <p className="mt-2 text-sm text-[#1a2e1a]/70">
+                        Help coordinate food sharing, delivery, and connect neighbors in your community
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="rounded-xl border border-[#e8dcc8] bg-[#f5f1ed] p-6 transition-all hover:shadow-lg hover:border-[#d4a574]">
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#4a7c2e] text-white">
+                      <span className="text-xl">🏪</span>
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-[#1a2e1a]">Local Pantries</h3>
+                      <p className="mt-2 text-sm text-[#1a2e1a]/70">
+                        Receive regular donations and streamline your food distribution operations
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </section>
+
+        {/* How It Works Section */}
+        <section id="how-it-works" className="bg-gradient-to-b from-[#f5f1ed] to-white py-24 sm:py-32">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+              className="text-center"
+            >
+              <h2 className="text-3xl font-bold tracking-tight text-[#1a2e1a] sm:text-4xl">
+                How It Works
               </h2>
-              <div className="mt-4 space-y-2">
-                {user ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-full bg-green-500"></span>
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                        Signed in as: <span className="font-medium text-black dark:text-zinc-50">{user.email}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-full bg-green-500"></span>
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                        User ID: <span className="font-mono text-xs text-black dark:text-zinc-50">{user.id}</span>
-                      </p>
-                    </div>
-                    <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-500">
-                      ✅ Supabase Auth is working! Your profile should be automatically created.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-full bg-yellow-500"></span>
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400">Not signed in</p>
-                    </div>
-                    <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-500">
-                      Click "Get Started" or "Sign In" to create an account and test the authentication flow.
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+              <p className="mx-auto mt-4 max-w-2xl text-lg text-[#1a2e1a]/80">
+                Three simple steps to transform food waste into community connection
+              </p>
+            </motion.div>
 
-          {/* Features */}
-          <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-3">
-            <div className="rounded-lg bg-white dark:bg-zinc-900 p-6 shadow">
-              <h3 className="text-lg font-semibold text-black dark:text-zinc-50">Share Food</h3>
-              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                Post your surplus produce, meals, or ingredients for others to claim.
-              </p>
-            </div>
-            <div className="rounded-lg bg-white dark:bg-zinc-900 p-6 shadow">
-              <h3 className="text-lg font-semibold text-black dark:text-zinc-50">Reduce Waste</h3>
-              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                Connect with neighbors to ensure food doesn't go to waste.
-              </p>
-            </div>
-            <div className="rounded-lg bg-white dark:bg-zinc-900 p-6 shadow">
-              <h3 className="text-lg font-semibold text-black dark:text-zinc-50">Build Community</h3>
-              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                Strengthen local connections through sharing and caring.
-              </p>
+            <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-3">
+              {[
+                {
+                  number: '1',
+                  title: 'Post Surplus Food',
+                  description: 'Share your extra produce, prepared meals, or pantry items. Add details like location, quantity, and pickup instructions.',
+                  icon: '📤'
+                },
+                {
+                  number: '2',
+                  title: 'Claim Safely Nearby',
+                  description: 'Browse real-time listings in your area. Connect with neighbors, volunteers, or local pantries to coordinate pickup.',
+                  icon: '📍'
+                },
+                {
+                  number: '3',
+                  title: 'Support Local Pantries',
+                  description: 'Direct donations flow to community pantries, ensuring food reaches those who need it most.',
+                  icon: '❤️'
+                }
+              ].map((step, index) => (
+                <motion.div
+                  key={step.number}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6, delay: index * 0.1 }}
+                  whileHover={{ y: -5 }}
+                  className="relative rounded-xl border border-[#e8dcc8] bg-white p-8 shadow-sm transition-all hover:shadow-lg"
+                >
+                  <div className="absolute -top-4 -left-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#2d5016] text-2xl font-bold text-white shadow-lg">
+                    {step.number}
+                  </div>
+                  <div className="text-4xl mb-4">{step.icon}</div>
+                  <h3 className="text-xl font-semibold text-[#1a2e1a] mb-3">
+                    {step.title}
+                  </h3>
+                  <p className="text-[#1a2e1a]/70">
+                    {step.description}
+                  </p>
+                </motion.div>
+              ))}
             </div>
           </div>
-        </div>
+        </section>
+
+        {/* Impact / Vision Section */}
+        <section className="bg-white py-24 sm:py-32">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+              className="text-center"
+            >
+              <h2 className="text-3xl font-bold tracking-tight text-[#1a2e1a] sm:text-4xl">
+                Our Vision
+              </h2>
+              <p className="mx-auto mt-6 max-w-3xl text-lg leading-8 text-[#1a2e1a]/80">
+                To create hyper-local, self-sustaining circular food economies that ensure every resident has access to quality food, leveraging technology for transparency and dignity.
+              </p>
+            </motion.div>
+
+            {/* Stats Row */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+              className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-3"
+            >
+              {[
+                { label: 'Food Saved', value: '12.5K', unit: 'lbs' },
+                { label: 'Meals Shared', value: '8.2K', unit: 'meals' },
+                { label: 'Neighborhoods Connected', value: '42', unit: 'communities' }
+              ].map((stat, index) => (
+                <motion.div
+                  key={stat.label}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                  className="text-center"
+                >
+                  <div className="text-4xl font-bold text-[#2d5016] sm:text-5xl">
+                    {stat.value}
+                  </div>
+                  <div className="mt-2 text-sm text-[#1a2e1a]/60">{stat.unit}</div>
+                  <div className="mt-1 text-base font-medium text-[#1a2e1a]">{stat.label}</div>
+                </motion.div>
+              ))}
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Call to Action Footer Section */}
+        <section className="bg-gradient-to-br from-[#2d5016] to-[#1a2e1a] py-20 sm:py-28">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+            >
+              <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                Start Your Local Food Hub Today
+              </h2>
+              <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-white/90">
+                Join neighbors who are building self-sustaining circular food economies. Every share matters. Every connection strengthens our community.
+              </p>
+              <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-white/80">
+                Built with dignity, transparency, and community at the heart.
+              </p>
+              <div className="mt-10">
+                <Link
+                  href="/auth"
+                  className="inline-block rounded-lg bg-[#d4a574] px-8 py-4 text-base font-semibold text-[#1a2e1a] shadow-lg transition-all hover:bg-[#e8c99f] hover:shadow-xl hover:scale-105"
+                >
+                  Get Started
+                </Link>
+              </div>
+            </motion.div>
+          </div>
+        </section>
       </main>
+
+      <Footer />
     </div>
   );
 }
