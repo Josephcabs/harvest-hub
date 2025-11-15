@@ -36,6 +36,14 @@ export interface Listing {
   updated_at: string;
   claimed_by_id: string | null;
 }
+export interface Claim {
+  id: string;
+  listing_id: string;
+  claimer_id: string;
+  claimed_at: string;
+  fulfilled_at: string | null;
+  verification_code: string;
+}
 
 // Database schema types for Supabase
 export interface Database {
@@ -63,10 +71,21 @@ export interface Database {
           updated_at?: string;
         };
       };
+      claims: {
+        Row: Claim;
+        Insert: {
+          id?: string;
+          listing_id: string;
+          claimer_id: string;
+          claimed_at?: string;
+          fulfilled_at?: string | null;
+          verification_code?: string;
+        };
+        Update: Partial<Omit<Claim, 'id'>>;
+      };
     };
     Enums: {
       listing_status: ListingStatus;
     };
   };
 }
-

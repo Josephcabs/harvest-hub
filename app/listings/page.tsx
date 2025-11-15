@@ -85,23 +85,27 @@ export default function ListingsPage() {
     }
 
     try {
-      const { data, error } = await supabase
-        .from('listings')
-        .update({
-          claimed_by_id: user.id,
-          status: 'claimed',
+      const { error: claimError } = await supabase
+        .from('claims')
+        .insert({
+          listing_id: listingId,
+          claimer_id: user.id,
           claimed_at: new Date().toISOString(),
-        })
+        });
+
+      if (claimError) throw claimError;
+
+      const { data: updatedListing, error: listingError } = await supabase
+        .from('listings')
+        .select('*')
         .eq('id', listingId)
-        .eq('status', 'available')
-        .select()
         .single();
 
-      if (error) throw error;
+      if (listingError) throw listingError;
 
-      setListings(listings.map(l => l.id === listingId ? data : l));
+      setListings(listings.map(l => l.id === listingId ? updatedListing : l));
     } catch (error: any) {
-      alert('Error claiming listing: ' + error.message);
+      alert('Error creating claim: ' + error.message);
     }
   };
 
@@ -286,4 +290,3 @@ export default function ListingsPage() {
     </div>
   );
 }
-
