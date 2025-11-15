@@ -242,10 +242,11 @@ export default function ListingsPage() {
 
       setListings(listings.map(l => l.id === listingId ? updatedListing : l));
       
-      // Show photo upload modal for the claimer
-      setCurrentClaim(newClaim);
-      setCurrentClaimListing(updatedListing);
-      setShowClaimPhotoModal(true);
+      // Reload listings to show updated status
+      await loadListings();
+      
+      // Show success message
+      alert('Claim created successfully! You can upload a verification photo from your Claims page.');
     } catch (error: any) {
       alert('Error creating claim: ' + error.message);
     }
