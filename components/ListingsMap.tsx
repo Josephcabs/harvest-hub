@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Map, { Marker, Popup, ViewStateChangeEvent } from 'react-map-gl';
+import { Map as MapboxMap, Marker, Popup } from 'react-map-gl';
+import type { ViewStateChangeEvent } from 'react-map-gl';
 import type { Listing } from '@/lib/supabase/types';
 import { MAPBOX_TOKEN } from '@/lib/mapbox/config';
 import { geocodeZipcodes } from '@/lib/mapbox/geocoding';
@@ -14,6 +15,8 @@ interface ListingsMapProps {
 interface ListingWithCoords extends Listing {
   coordinates?: [number, number];
   placeName?: string;
+  originalCoordinates?: [number, number]; // For clustered markers
+  clusterCount?: number; // Number of listings at this location
 }
 
 export default function ListingsMap({ listings }: ListingsMapProps) {
@@ -33,10 +36,22 @@ export default function ListingsMap({ listings }: ListingsMapProps) {
     async function loadCoordinates() {
       setLoading(true);
       
-      // Get unique zipcodes from listings
-      const zipcodes = listings
-        .map(listing => listing.zipcode)
-        .filter((zipcode): zipcode is string => Boolean(zipcode));
+      // Get unique zipcodes from listings and normalize them
+      const zipcodes = Array.from(
+        new Set(
+          listings
+            .map(listing => listing.zipcode)
+            .filter((zipcode): zipcode is string => Boolean(zipcode))
+            .map(zip => {
+              // Normalize zipcode format
+              const cleaned = zip.toString().trim().replace(/\s+/g, '').replace(/-/g, '');
+              // Use first 5 digits if extended format
+              return cleaned.length === 9 && /^\d{9}$/.test(cleaned) 
+                ? cleaned.substring(0, 5) 
+                : cleaned;
+            })
+        )
+      );
 
       if (zipcodes.length === 0) {
         setLoading(false);
@@ -46,22 +61,117 @@ export default function ListingsMap({ listings }: ListingsMapProps) {
       // Geocode all zipcodes
       const geocodeResults = await geocodeZipcodes(zipcodes);
 
+      console.log('Geocoding results:', {
+        zipcodesRequested: zipcodes,
+        zipcodesFound: Array.from(geocodeResults.keys()),
+        results: Array.from(geocodeResults.entries()).map(([zip, result]) => ({
+          zipcode: zip,
+          coordinates: result.coordinates,
+          placeName: result.placeName,
+        })),
+      });
+
+      // Helper function to normalize zipcode for matching
+      const normalizeZipcode = (zip: string): string => {
+        const cleaned = zip.toString().trim().replace(/\s+/g, '').replace(/-/g, '');
+        return cleaned.length === 9 && /^\d{9}$/.test(cleaned) 
+          ? cleaned.substring(0, 5) 
+          : cleaned;
+      };
+
       // Map listings with their coordinates
       const listingsWithCoordinates = listings.map(listing => {
-        if (listing.zipcode && geocodeResults.has(listing.zipcode)) {
-          const result = geocodeResults.get(listing.zipcode)!;
-          return {
-            ...listing,
-            coordinates: result.coordinates,
-            placeName: result.placeName,
-          };
+        if (listing.zipcode) {
+          const normalizedZip = normalizeZipcode(listing.zipcode);
+          
+          // Try exact match first, then normalized match
+          let result = geocodeResults.get(listing.zipcode) || geocodeResults.get(normalizedZip);
+          
+          if (result) {
+            const listingWithCoords = {
+              ...listing,
+              coordinates: result.coordinates,
+              placeName: result.placeName,
+            };
+            console.log(`Listing "${listing.title}" (${listing.zipcode} -> ${normalizedZip}):`, {
+              coordinates: listingWithCoords.coordinates,
+              placeName: listingWithCoords.placeName,
+            });
+            return listingWithCoords;
+          } else {
+            console.warn(`No coordinates found for listing "${listing.title}" with zipcode: ${listing.zipcode} (normalized: ${normalizedZip})`);
+          }
         }
         return listing;
       }).filter(listing => listing.coordinates !== undefined) as ListingWithCoords[];
 
-      setListingsWithCoords(listingsWithCoordinates);
+      console.log(`Successfully geocoded ${listingsWithCoordinates.length} out of ${listings.length} listings`);
+      
+      // Group listings by coordinates and add offsets for overlapping markers
+      const coordinateGroups = new Map<string, ListingWithCoords[]>();
+      listingsWithCoordinates.forEach(listing => {
+        const coordKey = `${listing.coordinates![0]},${listing.coordinates![1]}`;
+        if (!coordinateGroups.has(coordKey)) {
+          coordinateGroups.set(coordKey, []);
+        }
+        coordinateGroups.get(coordKey)!.push(listing);
+      });
 
-      // Set initial viewState to center on listings
+      // Add offsets to overlapping markers with better spacing
+      const listingsWithOffsets: ListingWithCoords[] = [];
+      coordinateGroups.forEach((groupListings, coordKey) => {
+        if (groupListings.length === 1) {
+          // Single listing, no offset needed
+          listingsWithOffsets.push(groupListings[0]);
+        } else {
+          // Multiple listings at same location - add grid/spiral offset
+          const [baseLng, baseLat] = groupListings[0].coordinates!;
+          const count = groupListings.length;
+          
+          // Calculate grid size for better distribution
+          const gridSize = Math.ceil(Math.sqrt(count));
+          // Scale offset based on cluster size - larger clusters need more spread
+          const baseOffset = Math.min(0.015, 0.003 + (count * 0.0002)); // Up to ~1.5km spread
+          
+          groupListings.forEach((listing, index) => {
+            let offsetLng: number;
+            let offsetLat: number;
+            
+            if (count <= 9) {
+              // For small clusters, use a 3x3 grid pattern
+              const row = Math.floor(index / 3);
+              const col = index % 3;
+              offsetLng = baseLng + ((col - 1) * baseOffset);
+              offsetLat = baseLat + ((row - 1) * baseOffset);
+            } else if (count <= 25) {
+              // For medium clusters, use a 5x5 grid
+              const row = Math.floor(index / 5);
+              const col = index % 5;
+              offsetLng = baseLng + ((col - 2) * baseOffset * 0.6);
+              offsetLat = baseLat + ((row - 2) * baseOffset * 0.6);
+            } else {
+              // For large clusters (like 67), use a wider spiral pattern
+              const angle = (index * 137.5) * (Math.PI / 180); // Golden angle
+              // Much larger radius for big clusters
+              const radius = baseOffset * (0.3 + Math.sqrt(index) * 0.4);
+              offsetLng = baseLng + (radius * Math.cos(angle));
+              offsetLat = baseLat + (radius * Math.sin(angle));
+            }
+            
+            listingsWithOffsets.push({
+              ...listing,
+              coordinates: [offsetLng, offsetLat],
+              // Store original coordinates and count for popup
+              originalCoordinates: [baseLng, baseLat],
+              clusterCount: groupListings.length,
+            });
+          });
+        }
+      });
+
+      setListingsWithCoords(listingsWithOffsets);
+
+      // Set initial viewState to center on listings (use original coordinates before offsets)
       if (listingsWithCoordinates.length > 0) {
         const coordinates = listingsWithCoordinates.map(l => l.coordinates!);
         
@@ -264,54 +374,85 @@ export default function ListingsMap({ listings }: ListingsMapProps) {
         </div>
       )}
 
-      <Map
+      <MapboxMap
         mapboxAccessToken={MAPBOX_TOKEN}
         {...viewState}
         onMove={(evt: ViewStateChangeEvent) => setViewState(evt.viewState)}
         style={{ width: '100%', height: '100%' }}
         mapStyle="mapbox://styles/mapbox/light-v11"
       >
-        {listingsWithCoords.map((listing) => (
-          <Marker
-            key={listing.id}
-            longitude={listing.coordinates![0]}
-            latitude={listing.coordinates![1]}
-            anchor="bottom"
-            onClick={(e) => {
-              e.originalEvent.stopPropagation();
-              setSelectedListing(listing);
-            }}
-          >
-            <div
-              className="cursor-pointer"
-              style={{
-                width: 32,
-                height: 32,
-                backgroundColor: getStatusColor(listing.status),
-                borderRadius: '50%',
-                border: '2px solid white',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+        {listingsWithCoords.map((listing) => {
+          const [lng, lat] = listing.coordinates!;
+          
+          // Validate coordinates before rendering
+          if (typeof lng !== 'number' || typeof lat !== 'number' || 
+              isNaN(lng) || isNaN(lat) ||
+              lng < -180 || lng > 180 || lat < -90 || lat > 90) {
+            console.error(`Invalid coordinates for listing ${listing.id}:`, [lng, lat]);
+            return null;
+          }
+
+          return (
+            <Marker
+              key={listing.id}
+              longitude={lng}
+              latitude={lat}
+              anchor="bottom"
+              onClick={(e) => {
+                e.originalEvent.stopPropagation();
+                setSelectedListing(listing);
               }}
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            <div className="relative">
+              <div
+                className="cursor-pointer relative"
+                style={{
+                  width: 32,
+                  height: 32,
+                  backgroundColor: getStatusColor(listing.status),
+                  borderRadius: '50%',
+                  border: '2px solid white',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                <circle cx="12" cy="10" r="3" />
-              </svg>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </div>
+              {/* Show count badge if multiple listings at this location */}
+              {listing.clusterCount && listing.clusterCount > 1 && (
+                <div
+                  className="absolute -top-1 -right-1 bg-[#2d5016] text-white text-xs font-bold rounded-full flex items-center justify-center"
+                  style={{
+                    minWidth: '18px',
+                    height: '18px',
+                    padding: '0 4px',
+                    fontSize: '10px',
+                    border: '2px solid white',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+                  }}
+                  title={`${listing.clusterCount} listings at this location`}
+                >
+                  {listing.clusterCount}
+                </div>
+              )}
             </div>
           </Marker>
-        ))}
+          );
+        })}
 
         {/* User Location Marker */}
         {userLocation && (
@@ -418,7 +559,7 @@ export default function ListingsMap({ listings }: ListingsMapProps) {
             </div>
           </Popup>
         )}
-      </Map>
+      </MapboxMap>
     </div>
   );
 }
