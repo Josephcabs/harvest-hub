@@ -1,0 +1,2 @@
+export const MAPBOX_TOKEN = 'pk.eyJ1IjoiZHNmc2RmZHNmZHNmZHMiLCJhIjoiY21pMDhrZTM1MHdieTJrcHRvbnlpd25lOSJ9.M-Nnf3CcvuWtFHe5e8NWng';
+
