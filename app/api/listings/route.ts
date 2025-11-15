@@ -4,6 +4,8 @@ import { listListings, ListListingsFilters } from '@/lib/listListings';
 export async function GET(req: NextRequest) {
 	try {
 		const { searchParams } = new URL(req.url);
+        console.log('searchParams', searchParams);
+        console.log('req.url', req.url);
 
 		const filters: ListListingsFilters = {};
 
@@ -33,3 +35,4 @@ export async function GET(req: NextRequest) {
 		);
 	  }
 }
+

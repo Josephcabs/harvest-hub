@@ -1,5 +1,5 @@
-import { supabase } from "@/lib/supabase";
 import type { Listing, ListingStatus } from "@/types/listing";
+import { createClient } from "./supabase/server";
 
 export interface ListListingsFilters {
   status?: ListingStatus;
@@ -8,7 +8,8 @@ export interface ListListingsFilters {
 }
 
 export async function listListings(filters: ListListingsFilters): Promise<Listing[]> {
-  let query = supabase.from('listing').select('*');
+  const supabase = await createClient();
+  let query = supabase.from('listings').select('*');
 
   if (filters.status) {
     query = query.eq('status', filters.status);
@@ -22,7 +23,7 @@ export async function listListings(filters: ListListingsFilters): Promise<Listin
     query = query.eq('zipcode', filters.zipcode);
   }
 
-  const { data, error } = await query;
+  const { data, error } = await query.order('created_at', { ascending: false });
 
   if (error) {
     throw new Error(`Failed to fetch listings: ${error.message}`);

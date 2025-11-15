@@ -31,13 +31,9 @@ export default function ListingsPage() {
 
   const loadListings = async () => {
     try {
-      const { data, error } = await supabase
-        .from('listings')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setListings(data || []);
+      const response = await fetch('/api/listings');
+      const { listings } = await response.json();
+      setListings(listings);
     } catch (error: any) {
       console.error('Error loading listings:', error);
     } finally {
