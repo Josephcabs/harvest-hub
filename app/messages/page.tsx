@@ -9,6 +9,8 @@ import type {
 } from '@/types/chat';
 import type { RealtimePostgresInsertPayload } from '@supabase/supabase-js';
 import { getSocket } from '@/lib/socket';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
 
 type ProfileSummary = {
   first_name: string | null;
@@ -43,6 +45,7 @@ type MessageRow = {
 
 function MessagesPageContent() {
   const [userId, setUserId] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<ProfileSummary | null>(null);
   const [userChecked, setUserChecked] = useState(false);
   const [message, setMessage] = useState('');
   const [messageCache, setMessageCache] = useState<
@@ -68,14 +71,20 @@ function MessagesPageContent() {
   const [realtimeStatus, setRealtimeStatus] = useState<
     'connecting' | 'connected' | 'error'
   >('connecting');
+  const [userNameMap, setUserNameMap] = useState<Map<string, string>>(new Map());
 
   const searchParams = useSearchParams();
   const conversationRef = useRef<HTMLDivElement | null>(null);
   const partnersRef = useRef<ChatPartner[]>([]);
+  const userNameMapRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     partnersRef.current = partners;
   }, [partners]);
+
+  useEffect(() => {
+    userNameMapRef.current = userNameMap;
+  }, [userNameMap]);
 
   useEffect(() => {
     const initUser = async () => {
@@ -84,8 +93,20 @@ function MessagesPageContent() {
       } = await supabase.auth.getUser();
       if (user) {
         setUserId(user.id);
+        // Fetch user profile
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('first_name, last_name, email')
+          .eq('id', user.id)
+          .single();
+        if (profile) {
+          setUserProfile(profile);
+          const userName = formatProfileName(profile);
+          setUserNameMap(prev => new Map(prev).set(user.id, userName));
+        }
       } else {
         setUserId(null);
+        setUserProfile(null);
       }
       setUserChecked(true);
     };
@@ -132,6 +153,17 @@ function MessagesPageContent() {
         }
         const data = await response.json();
         setPartners(data.partners ?? []);
+        
+        // Build name map from partners
+        const nameMap = new Map<string, string>();
+        data.partners?.forEach((partner: ChatPartner) => {
+          nameMap.set(partner.partnerId, partner.partnerName);
+        });
+        setUserNameMap(prev => {
+          const combined = new Map(prev);
+          nameMap.forEach((name, id) => combined.set(id, name));
+          return combined;
+        });
       } catch (error) {
         console.error('Failed to fetch chat partners:', error);
         setPartnersError('Unable to load your conversations.');
@@ -160,6 +192,9 @@ function MessagesPageContent() {
         const partnerName = data
           ? formatProfileName(data)
           : buildPlaceholderName(partnerId);
+
+        // Add to name map
+        setUserNameMap(prev => new Map(prev).set(partnerId, partnerName));
 
         const adHocPartner: ChatPartner = {
           partnerId,
@@ -391,6 +426,37 @@ function MessagesPageContent() {
             timestamp: row.created_at,
           })) ?? [];
 
+        // Fetch names for any users in messages that we don't have yet
+        const userIdsToFetch = new Set<string>();
+        const currentNameMap = userNameMapRef.current;
+        history.forEach((msg) => {
+          if (!currentNameMap.has(msg.fromUserId) && msg.fromUserId !== userId) {
+            userIdsToFetch.add(msg.fromUserId);
+          }
+          if (!currentNameMap.has(msg.toUserId) && msg.toUserId !== userId) {
+            userIdsToFetch.add(msg.toUserId);
+          }
+        });
+
+        if (userIdsToFetch.size > 0) {
+          const { data: profiles } = await supabase
+            .from('profiles')
+            .select('id, first_name, last_name, email')
+            .in('id', Array.from(userIdsToFetch));
+
+          if (profiles) {
+            setUserNameMap((prev) => {
+              const updated = new Map(prev);
+              profiles.forEach((profile) => {
+                if (profile.id) {
+                  updated.set(profile.id, formatProfileName(profile));
+                }
+              });
+              return updated;
+            });
+          }
+        }
+
         setMessageCache((prev) => ({
           ...prev,
           [key]: history,
@@ -505,31 +571,39 @@ function MessagesPageContent() {
 
   if (!userChecked) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-zinc-600 dark:text-zinc-400">
-          Loading your account...
-        </p>
+      <div className="flex min-h-screen flex-col bg-[#fefcfb]">
+        <Header />
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-[#1a2e1a]/60">
+            Loading your account...
+          </p>
+        </div>
+        <Footer />
       </div>
     );
   }
 
   if (!userId) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center shadow-sm">
-          <h1 className="text-xl font-semibold text-black dark:text-white">
-            Sign in required
-          </h1>
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Please sign in to start a conversation with other community members.
-          </p>
-          <a
-            href="/profile"
-            className="mt-4 inline-flex rounded-full bg-black px-5 py-2 text-sm font-semibold text-white dark:bg-white dark:text-black"
-          >
-            Go to profile
-          </a>
+      <div className="flex min-h-screen flex-col bg-[#fefcfb]">
+        <Header />
+        <div className="flex flex-1 items-center justify-center">
+          <div className="rounded-xl border border-[#e8dcc8] bg-white p-8 text-center shadow-sm">
+            <h1 className="text-xl font-semibold text-[#1a2e1a]">
+              Sign in required
+            </h1>
+            <p className="mt-2 text-sm text-[#1a2e1a]/70">
+              Please sign in to start a conversation with other community members.
+            </p>
+            <a
+              href="/auth"
+              className="mt-4 inline-flex rounded-lg bg-[#2d5016] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#4a7c2e]"
+            >
+              Sign In
+            </a>
+          </div>
         </div>
+        <Footer />
       </div>
     );
   }
@@ -538,229 +612,238 @@ function MessagesPageContent() {
     messagesLoadingKey && messagesLoadingKey === currentConversationKey;
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-black py-8 px-4">
-      <div className="mx-auto max-w-6xl">
-        <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-          <aside className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs uppercase tracking-widest text-zinc-500">
-                  You are signed in as
-                </p>
-                <p className="mt-1 break-words font-mono text-sm text-black dark:text-white">
-                  {userId}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-700 px-3 py-1 text-xs font-medium">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    realtimeStatus === 'connected'
-                      ? 'bg-green-500'
-                      : realtimeStatus === 'error'
-                        ? 'bg-red-500'
-                        : 'bg-yellow-500'
-                  }`}
-                />
-                <span className="text-zinc-700 dark:text-zinc-300">
-                  Supabase {realtimeStatus}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-6">
+    <div className="flex min-h-screen flex-col bg-[#fefcfb]">
+      <Header />
+      <main className="flex-1 py-8 px-4">
+        <div className="mx-auto max-w-6xl">
+          <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+            <aside className="rounded-xl border border-[#e8dcc8] bg-white p-6 shadow-sm">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-black dark:text-white">
-                  Conversations
-                </h2>
-                <a
-                  href="/listings"
-                  className="text-xs font-semibold text-green-700 dark:text-green-400 hover:underline"
-                >
-                  Browse listings
-                </a>
-              </div>
-              <div className="mt-3 space-y-2">
-                {partnersLoading && (
-                  <p className="text-xs text-zinc-500">Loading partners...</p>
-                )}
-                {partnersError && (
-                  <p className="text-xs text-red-500">{partnersError}</p>
-                )}
-                {!partnersLoading && partners.length === 0 && (
-                  <p className="text-xs text-zinc-500">
-                    No active conversations yet. Claim or create a listing to
-                    connect with others.
+                <div>
+                  <p className="text-xs uppercase tracking-widest text-[#1a2e1a]/60">
+                    You are signed in as
                   </p>
-                )}
-                {partners.map((partner) => {
-                  const isActive =
-                    selectedPartner &&
-                    partner.partnerId === selectedPartner.partnerId &&
-                    normalizeListingId(partner.listingId) ===
-                      normalizeListingId(selectedPartner.listingId);
-                  return (
-                    <button
-                      key={`${partner.partnerId}-${partner.listingId ?? 'direct'}`}
-                      onClick={() => setSelectedPartner(partner)}
-                      className={`w-full rounded-xl border px-3 py-3 text-left transition ${
-                        isActive
-                          ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
-                          : 'border-zinc-200 bg-white text-black hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-white'
-                      }`}
-                    >
-                      <p className="text-sm font-semibold">
-                        {partner.partnerName}
-                      </p>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {partner.listingTitle}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </aside>
-
-          <div className="space-y-6">
-            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm">
-              <div className="mb-4">
-                {selectedPartner ? (
-                  <div>
-                    <p className="text-sm text-zinc-500">
-                      Messaging{' '}
-                      <span className="font-semibold text-black dark:text-white">
-                        {selectedPartner.partnerName}
-                      </span>
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      About:{' '}
-                      <span className="font-medium text-black dark:text-white">
-                        {selectedPartner.listingTitle}
-                      </span>
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-sm text-zinc-500">
-                    Select a conversation from the left to start chatting.
+                  <p className="mt-1 text-sm font-semibold text-[#1a2e1a]">
+                    {userProfile ? formatProfileName(userProfile) : userId ? userId.slice(0, 8) + '...' : 'Loading...'}
                   </p>
-                )}
-              </div>
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                rows={4}
-                disabled={!selectedPartner || sending}
-                placeholder={
-                  selectedPartner
-                    ? 'Say hello or coordinate a pickup…'
-                    : 'Select a conversation to enable messaging.'
-                }
-                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm text-black dark:text-white disabled:cursor-not-allowed disabled:opacity-70"
-              />
-              <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
-                <span>Press Enter to send, Shift+Enter for a new line.</span>
-                <button
-                  onClick={handleSend}
-                  disabled={!selectedPartner || !message.trim() || sending}
-                  className="rounded-xl bg-black dark:bg-white px-5 py-2 text-sm font-semibold text-white dark:text-black transition hover:translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
-                >
-                  {sending ? 'Sending…' : 'Send message'}
-                </button>
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
-              <div className="border-b border-zinc-100 dark:border-zinc-800 px-6 py-4">
-                <h2 className="text-lg font-semibold text-black dark:text-white">
-                  Conversation
-                </h2>
-                {selectedPartner ? (
-                  <p className="text-sm text-zinc-500">
-                    Messages are visible only to you and {selectedPartner.partnerName}.
-                  </p>
-                ) : (
-                  <p className="text-sm text-zinc-500">
-                    Choose a conversation to review your history.
-                  </p>
-                )}
-              </div>
-              <div
-                ref={conversationRef}
-                className="flex h-[440px] flex-col gap-4 overflow-y-auto px-6 py-6"
-              >
-                {!selectedPartner ? (
-                  <div className="text-center text-sm text-zinc-500">
-                    Select a conversation to see messages here.
-                  </div>
-                ) : conversationLoading ? (
-                  <div className="text-center text-sm text-zinc-500">
-                    Loading messages…
-                  </div>
-                ) : messagesError ? (
-                  <div className="text-center text-sm text-red-500">
-                    {messagesError}
-                  </div>
-                ) : filteredMessages.length === 0 ? (
-                  <div className="text-center text-sm text-zinc-500">
-                    Say hello to kick off the conversation.
-                  </div>
-                ) : (
-                  filteredMessages.map((msg) => {
-                    const isSelf = msg.fromUserId === userId;
-                    return (
-                      <div
-                        key={msg.id ?? `${msg.timestamp}-${msg.fromUserId}`}
-                        className={`flex ${
-                          isSelf ? 'justify-end' : 'justify-start'
-                        }`}
-                      >
-                        <div
-                          className={`max-w-[80%] rounded-2xl px-4 py-3 shadow-sm ${
-                            isSelf
-                              ? 'bg-green-600 text-white dark:bg-green-500'
-                              : 'bg-zinc-100 text-black dark:bg-zinc-800 dark:text-white'
-                          }`}
-                        >
-                          <p className="text-[11px] font-mono opacity-70">
-                            {isSelf ? 'You' : buildPlaceholderName(msg.fromUserId)}{' '}
-                            → {buildPlaceholderName(msg.toUserId)}
-                          </p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm">
-                            {msg.message}
-                          </p>
-                          <p className="mt-2 text-[10px] opacity-70">
-                            {new Date(msg.timestamp).toLocaleString()}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-              <div className="border-t border-zinc-100 dark:border-zinc-800 px-6 py-4 text-xs text-zinc-500">
-                <div className="flex items-center justify-between">
-                  <span>
-                    These chats are stored but only visible to participants.
+                </div>
+                <div className="flex items-center gap-2 rounded-full border border-[#e8dcc8] bg-[#f5f1ed] px-3 py-1 text-xs font-medium">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      realtimeStatus === 'connected'
+                        ? 'bg-[#4a7c2e]'
+                        : realtimeStatus === 'error'
+                          ? 'bg-red-500'
+                          : 'bg-[#d4a574]'
+                    }`}
+                  />
+                  <span className="text-[#1a2e1a]/70">
+                    {realtimeStatus === 'connected' ? 'Connected' : realtimeStatus === 'error' ? 'Error' : 'Connecting'}
                   </span>
-                  <button
-                    onClick={handleClearConversation}
-                    disabled={!selectedPartner || filteredMessages.length === 0}
-                    className="text-zinc-700 underline-offset-2 hover:underline disabled:opacity-50 dark:text-zinc-300"
-                  >
-                    Clear conversation
-                  </button>
                 </div>
               </div>
-            </section>
+
+              <div className="mt-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[#1a2e1a]">
+                    Conversations
+                  </h2>
+                  <a
+                    href="/listings"
+                    className="text-xs font-semibold text-[#4a7c2e] hover:text-[#2d5016] hover:underline transition-colors"
+                  >
+                    Browse listings
+                  </a>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {partnersLoading && (
+                    <p className="text-xs text-[#1a2e1a]/60">Loading partners...</p>
+                  )}
+                  {partnersError && (
+                    <p className="text-xs text-red-600">{partnersError}</p>
+                  )}
+                  {!partnersLoading && partners.length === 0 && (
+                    <p className="text-xs text-[#1a2e1a]/60">
+                      No active conversations yet. Claim or create a listing to
+                      connect with others.
+                    </p>
+                  )}
+                  {partners.map((partner) => {
+                    const isActive =
+                      selectedPartner &&
+                      partner.partnerId === selectedPartner.partnerId &&
+                      normalizeListingId(partner.listingId) ===
+                        normalizeListingId(selectedPartner.listingId);
+                    return (
+                      <button
+                        key={`${partner.partnerId}-${partner.listingId ?? 'direct'}`}
+                        onClick={() => setSelectedPartner(partner)}
+                        className={`w-full rounded-lg border px-3 py-3 text-left transition ${
+                          isActive
+                            ? 'border-[#2d5016] bg-[#2d5016] text-white'
+                            : 'border-[#e8dcc8] bg-white text-[#1a2e1a] hover:border-[#d4a574] hover:bg-[#f5f1ed]'
+                        }`}
+                      >
+                        <p className="text-sm font-semibold">
+                          {partner.partnerName}
+                        </p>
+                        <p className={`text-xs ${isActive ? 'text-white/80' : 'text-[#1a2e1a]/60'}`}>
+                          {partner.listingTitle}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </aside>
+
+            <div className="space-y-6">
+              <section className="rounded-xl border border-[#e8dcc8] bg-white p-6 shadow-sm">
+                <div className="mb-4">
+                  {selectedPartner ? (
+                    <div>
+                      <p className="text-sm text-[#1a2e1a]/70">
+                        Messaging{' '}
+                        <span className="font-semibold text-[#1a2e1a]">
+                          {selectedPartner.partnerName}
+                        </span>
+                      </p>
+                      <p className="text-xs text-[#1a2e1a]/60 mt-1">
+                        About:{' '}
+                        <span className="font-medium text-[#1a2e1a]">
+                          {selectedPartner.listingTitle}
+                        </span>
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-[#1a2e1a]/70">
+                      Select a conversation from the left to start chatting.
+                    </p>
+                  )}
+                </div>
+                <textarea
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  rows={4}
+                  disabled={!selectedPartner || sending}
+                  placeholder={
+                    selectedPartner
+                      ? 'Say hello or coordinate a pickup…'
+                      : 'Select a conversation to enable messaging.'
+                  }
+                  className="w-full rounded-lg border border-[#e8dcc8] bg-[#f5f1ed] px-3 py-2 text-sm text-[#1a2e1a] focus:border-[#2d5016] focus:outline-none focus:ring-2 focus:ring-[#2d5016]/20 disabled:cursor-not-allowed disabled:opacity-70"
+                />
+                <div className="mt-3 flex items-center justify-between text-xs text-[#1a2e1a]/60">
+                  <span>Press Enter to send, Shift+Enter for a new line.</span>
+                  <button
+                    onClick={handleSend}
+                    disabled={!selectedPartner || !message.trim() || sending}
+                    className="rounded-lg bg-[#2d5016] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#4a7c2e] disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {sending ? 'Sending…' : 'Send message'}
+                  </button>
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-[#e8dcc8] bg-white shadow-sm">
+                <div className="border-b border-[#e8dcc8] px-6 py-4">
+                  <h2 className="text-lg font-semibold text-[#1a2e1a]">
+                    Conversation
+                  </h2>
+                  {selectedPartner ? (
+                    <p className="text-sm text-[#1a2e1a]/60 mt-1">
+                      Messages are visible only to you and {selectedPartner.partnerName}.
+                    </p>
+                  ) : (
+                    <p className="text-sm text-[#1a2e1a]/60 mt-1">
+                      Choose a conversation to review your history.
+                    </p>
+                  )}
+                </div>
+                <div
+                  ref={conversationRef}
+                  className="flex h-[440px] flex-col gap-4 overflow-y-auto px-6 py-6 bg-[#f5f1ed]/30"
+                >
+                  {!selectedPartner ? (
+                    <div className="text-center text-sm text-[#1a2e1a]/60">
+                      Select a conversation to see messages here.
+                    </div>
+                  ) : conversationLoading ? (
+                    <div className="text-center text-sm text-[#1a2e1a]/60">
+                      Loading messages…
+                    </div>
+                  ) : messagesError ? (
+                    <div className="text-center text-sm text-red-600">
+                      {messagesError}
+                    </div>
+                  ) : filteredMessages.length === 0 ? (
+                    <div className="text-center text-sm text-[#1a2e1a]/60">
+                      Say hello to kick off the conversation.
+                    </div>
+                  ) : (
+                    filteredMessages.map((msg) => {
+                      const isSelf = msg.fromUserId === userId;
+                      const fromName = isSelf 
+                        ? 'You' 
+                        : userNameMap.get(msg.fromUserId) || buildPlaceholderName(msg.fromUserId);
+                      const toName = msg.toUserId === userId
+                        ? 'You'
+                        : userNameMap.get(msg.toUserId) || buildPlaceholderName(msg.toUserId);
+                      return (
+                        <div
+                          key={msg.id ?? `${msg.timestamp}-${msg.fromUserId}`}
+                          className={`flex ${
+                            isSelf ? 'justify-end' : 'justify-start'
+                          }`}
+                        >
+                          <div
+                            className={`max-w-[80%] rounded-lg px-4 py-3 shadow-sm ${
+                              isSelf
+                                ? 'bg-[#4a7c2e] text-white'
+                                : 'bg-white text-[#1a2e1a] border border-[#e8dcc8]'
+                            }`}
+                          >
+                            <p className="text-[11px] opacity-70">
+                              {fromName} → {toName}
+                            </p>
+                            <p className="mt-1 whitespace-pre-wrap text-sm">
+                              {msg.message}
+                            </p>
+                            <p className="mt-2 text-[10px] opacity-70">
+                              {new Date(msg.timestamp).toLocaleString()}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+                <div className="border-t border-[#e8dcc8] px-6 py-4 text-xs text-[#1a2e1a]/60">
+                  <div className="flex items-center justify-between">
+                    <span>
+                      These chats are stored but only visible to participants.
+                    </span>
+                    <button
+                      onClick={handleClearConversation}
+                      disabled={!selectedPartner || filteredMessages.length === 0}
+                      className="text-[#4a7c2e] underline-offset-2 hover:underline hover:text-[#2d5016] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Clear conversation
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </div>
           </div>
         </div>
-      </div>
+      </main>
+      <Footer />
     </div>
   );
 }
@@ -769,8 +852,12 @@ export default function MessagesPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <p className="text-zinc-600 dark:text-zinc-400">Loading...</p>
+        <div className="flex min-h-screen flex-col bg-[#fefcfb]">
+          <Header />
+          <div className="flex flex-1 items-center justify-center">
+            <p className="text-[#1a2e1a]/60">Loading...</p>
+          </div>
+          <Footer />
         </div>
       }
     >
