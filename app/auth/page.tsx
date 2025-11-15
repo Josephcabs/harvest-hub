@@ -10,6 +10,7 @@ export default function AuthPage() {
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [zipcode, setZipcode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -30,6 +31,7 @@ export default function AuthPage() {
             data: {
               first_name: firstName,
               last_name: lastName,
+              zipcode: zipcode,
             },
           },
         });
@@ -44,6 +46,7 @@ export default function AuthPage() {
             setPassword('');
             setFirstName('');
             setLastName('');
+            setZipcode('');
           }, 2000);
         }
       } else {
@@ -105,6 +108,19 @@ export default function AuthPage() {
                   onChange={(e) => setLastName(e.target.value)}
                   className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-black dark:text-zinc-50 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
                   placeholder="Doe"
+                />
+              </div>
+              <div>
+                <label htmlFor="zipcode" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                  Zipcode
+                </label>
+                <input
+                  id="zipcode"
+                  type="text"
+                  value={zipcode}
+                  onChange={(e) => setZipcode(e.target.value)}
+                  className="mt-1 block w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-black dark:text-zinc-50 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500"
+                  placeholder="12345"
                 />
               </div>
             </>
