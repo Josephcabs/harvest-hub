@@ -164,157 +164,175 @@ export default function ListingDetailPage() {
     <div className="flex min-h-screen flex-col bg-[#fefcfb]">
       <Header />
 
-      <main className="flex-1">
-        <div className="bg-gradient-to-br from-[#f5f1ed] to-white py-8 sm:py-12">
+      <main className="flex-1 bg-gradient-to-b from-[#f5f1ed] via-[#fefcfb] to-white min-h-screen">
+        <div className="py-6 sm:py-8">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <Link
               href="/listings"
-              className="inline-flex items-center text-sm font-medium text-[#4a7c2e] hover:text-[#2d5016] transition-colors mb-6"
+              className="inline-flex items-center gap-2 text-sm font-medium text-[#4a7c2e] hover:text-[#2d5016] transition-colors mb-8 group"
             >
-              ← Back to Listings
+              <svg className="w-4 h-4 transition-transform group-hover:-translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+              Back to Listings
             </Link>
+          </div>
+        </div>
 
+        {/* Refined Post Layout */}
+        <div className="pb-12 sm:pb-16">
+          <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="grid grid-cols-1 gap-8 lg:grid-cols-2"
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              className="border border-[#e8dcc8] rounded-2xl overflow-hidden bg-white shadow-xl"
             >
-              {/* Image Section */}
-              <div>
-                {listing.image_url ? (
-                  <div className="rounded-xl overflow-hidden border border-[#e8dcc8] shadow-lg">
+              {/* Header - Posted By */}
+              <div className="px-5 py-4 border-b border-[#e8dcc8] bg-gradient-to-r from-[#fefcfb] to-white flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-11 w-11 rounded-full bg-gradient-to-br from-[#4a7c2e] to-[#2d5016] flex items-center justify-center text-white font-semibold text-sm shadow-sm">
+                    {postedByProfile?.first_name?.[0] || 'C'}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-[#1a2e1a] text-sm">
+                      {postedByProfile
+                        ? `${postedByProfile.first_name || ''} ${postedByProfile.last_name || ''}`.trim() || 'Community Member'
+                        : 'Community Member'}
+                    </p>
+                    <p className="text-xs text-[#1a2e1a]/50">
+                      {new Date(listing.created_at).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <span className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap shadow-sm ${getStatusColor(listing.status)}`}>
+                  {getStatusLabel(listing.status)}
+                </span>
+              </div>
+
+              {/* Main Image - Reduced Size */}
+              {listing.image_url ? (
+                <div className="bg-gradient-to-b from-gray-50 to-white py-8 px-8 flex items-center justify-center">
+                  <div className="max-w-md w-full aspect-square bg-white rounded-xl shadow-lg overflow-hidden border border-[#e8dcc8]">
                     <img
                       src={listing.image_url}
                       alt={listing.title}
-                      className="w-full h-full object-cover aspect-square"
+                      className="w-full h-full object-contain p-2"
                     />
                   </div>
-                ) : (
-                  <div className="rounded-xl border border-[#e8dcc8] bg-[#f5f1ed] aspect-square flex items-center justify-center">
-                    <svg className="h-24 w-24 text-[#4a7c2e]/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </div>
+              ) : (
+                <div className="bg-gradient-to-b from-gray-50 to-white py-8 px-8 flex items-center justify-center">
+                  <div className="max-w-md w-full aspect-square bg-[#f5f1ed] rounded-xl border border-[#e8dcc8] flex items-center justify-center shadow-inner">
+                    <svg className="h-20 w-20 text-[#4a7c2e]/30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
-              {/* Details Section */}
-              <div className="space-y-6">
+              {/* Content Section */}
+              <div className="px-5 py-5 space-y-5 bg-white">
+                {/* Title and Category */}
                 <div>
-                  <div className="flex items-start justify-between gap-4 mb-3">
-                    <h1 className="text-3xl font-bold text-[#1a2e1a] sm:text-4xl">
-                      {listing.title}
-                    </h1>
-                    <span className={`rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap ${getStatusColor(listing.status)}`}>
-                      {getStatusLabel(listing.status)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3 mb-4">
-                    <span className="inline-block rounded-full bg-[#f5f1ed] px-4 py-1.5 text-sm font-medium text-[#2d5016]">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-[#1a2e1a] mb-3 leading-tight">
+                    {listing.title}
+                  </h1>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="inline-block rounded-full bg-[#f5f1ed] px-4 py-1.5 text-xs font-semibold text-[#2d5016] shadow-sm">
                       {listing.category}
                     </span>
                     {listing.quantity && (
-                      <span className="text-sm text-[#1a2e1a]/70">
-                        Quantity: {listing.quantity}
+                      <span className="text-sm text-[#1a2e1a]/70 font-medium">
+                        • {listing.quantity} available
+                      </span>
+                    )}
+                    {listing.zipcode && (
+                      <span className="text-sm text-[#1a2e1a]/70 flex items-center gap-1.5 font-medium">
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>{listing.zipcode}</span>
                       </span>
                     )}
                   </div>
                 </div>
 
+                {/* Description */}
                 {listing.description && (
-                  <div>
-                    <h2 className="text-lg font-semibold text-[#1a2e1a] mb-2">Description</h2>
-                    <p className="text-[#1a2e1a]/80 leading-relaxed whitespace-pre-wrap">
+                  <div className="pt-2">
+                    <p className="text-[#1a2e1a] leading-relaxed whitespace-pre-wrap text-base">
                       {listing.description}
                     </p>
                   </div>
                 )}
 
-                <div className="rounded-xl border border-[#e8dcc8] bg-white p-6 space-y-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-[#1a2e1a]/70 mb-2">Location</h3>
-                    {listing.zipcode && (
-                      <p className="text-[#1a2e1a] flex items-center gap-2">
-                        <span>📍</span>
-                        <span>Zipcode: {listing.zipcode}</span>
-                      </p>
-                    )}
+                {/* Pickup Instructions */}
+                {listing.instructions && (
+                  <div className="pt-4 border-t border-[#e8dcc8]/50">
+                    <div className="flex items-center gap-2 mb-2">
+                      <svg className="w-4 h-4 text-[#4a7c2e]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <p className="text-sm font-semibold text-[#1a2e1a]/80">Pickup Instructions</p>
+                    </div>
+                    <p className="text-[#1a2e1a] ml-6">{listing.instructions}</p>
                   </div>
+                )}
 
-                  {listing.instructions && (
-                    <div>
-                      <h3 className="text-sm font-semibold text-[#1a2e1a]/70 mb-2">Pickup Instructions</h3>
-                      <p className="text-[#1a2e1a]">{listing.instructions}</p>
+                {/* Action Button */}
+                <div className="pt-4 border-t border-[#e8dcc8]/50">
+                  {listing.status === 'available' && user && user.id !== listing.posted_by_id && (
+                    <button
+                      onClick={handleClaimListing}
+                      disabled={claiming}
+                      className="w-full rounded-xl bg-gradient-to-r from-[#4a7c2e] to-[#2d5016] px-6 py-3.5 text-base font-semibold text-white transition-all hover:shadow-lg hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none"
+                    >
+                      {claiming ? 'Claiming...' : 'Claim This Listing'}
+                    </button>
+                  )}
+
+                  {listing.status === 'available' && !user && (
+                    <Link
+                      href="/auth"
+                      className="block w-full rounded-xl bg-gradient-to-r from-[#4a7c2e] to-[#2d5016] px-6 py-3.5 text-center text-base font-semibold text-white transition-all hover:shadow-lg hover:scale-[1.02]"
+                    >
+                      Sign In to Claim
+                    </Link>
+                  )}
+
+                  {user && user.id === listing.posted_by_id && (
+                    <div className="rounded-xl border border-[#e8dcc8] bg-gradient-to-br from-[#f5f1ed] to-[#fefcfb] p-5 text-center shadow-sm">
+                      <p className="text-sm text-[#1a2e1a]/70 mb-2">This is your listing</p>
+                      <Link
+                        href="/profile"
+                        className="inline-flex items-center gap-1 text-sm font-medium text-[#2d5016] hover:text-[#4a7c2e] transition-colors"
+                      >
+                        View your profile
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </Link>
                     </div>
                   )}
 
-                  <div>
-                    <h3 className="text-sm font-semibold text-[#1a2e1a]/70 mb-2">Posted By</h3>
-                    <p className="text-[#1a2e1a]">
-                      {postedByProfile
-                        ? `${postedByProfile.first_name || ''} ${postedByProfile.last_name || ''}`.trim() || 'Community Member'
-                        : 'Community Member'}
-                    </p>
-                    <p className="text-xs text-[#1a2e1a]/60 mt-1">
-                      Posted on {new Date(listing.created_at).toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
-                    </p>
-                  </div>
-
-                  {listing.claimed_at && (
-                    <div>
-                      <h3 className="text-sm font-semibold text-[#1a2e1a]/70 mb-2">Claimed</h3>
-                      <p className="text-xs text-[#1a2e1a]/60">
-                        {new Date(listing.claimed_at).toLocaleDateString('en-US', {
-                          year: 'numeric',
+                  {listing.claimed_at && listing.status !== 'available' && (
+                    <div className="text-center py-3">
+                      <p className="text-sm text-[#1a2e1a]/60">
+                        Claimed on {new Date(listing.claimed_at).toLocaleDateString('en-US', {
                           month: 'long',
                           day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
+                          year: 'numeric'
                         })}
                       </p>
                     </div>
                   )}
                 </div>
-
-                {/* Action Buttons */}
-                {listing.status === 'available' && user && user.id !== listing.posted_by_id && (
-                  <button
-                    onClick={handleClaimListing}
-                    disabled={claiming}
-                    className="w-full rounded-lg bg-[#4a7c2e] px-6 py-4 text-base font-semibold text-white transition-colors hover:bg-[#2d5016] disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {claiming ? 'Claiming...' : 'Claim This Listing'}
-                  </button>
-                )}
-
-                {listing.status === 'available' && !user && (
-                  <Link
-                    href="/auth"
-                    className="block w-full rounded-lg bg-[#4a7c2e] px-6 py-4 text-center text-base font-semibold text-white transition-colors hover:bg-[#2d5016]"
-                  >
-                    Sign In to Claim
-                  </Link>
-                )}
-
-                {user && user.id === listing.posted_by_id && (
-                  <div className="rounded-lg border border-[#e8dcc8] bg-[#f5f1ed] p-4 text-center">
-                    <p className="text-sm text-[#1a2e1a]/70">This is your listing</p>
-                    <Link
-                      href="/profile"
-                      className="mt-2 inline-block text-sm font-medium text-[#2d5016] hover:text-[#4a7c2e] transition-colors"
-                    >
-                      View your profile →
-                    </Link>
-                  </div>
-                )}
               </div>
             </motion.div>
           </div>

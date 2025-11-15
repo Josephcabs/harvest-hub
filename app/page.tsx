@@ -166,7 +166,9 @@ export default function Home() {
                 <div className="rounded-xl border border-[#e8dcc8] bg-[#f5f1ed] p-6 transition-all hover:shadow-lg hover:border-[#d4a574]">
                   <div className="flex items-start gap-4">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#2d5016] text-white">
-                      <span className="text-xl">🏘️</span>
+                      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                      </svg>
                     </div>
                     <div>
                       <h3 className="text-lg font-semibold text-[#1a2e1a]">Residents</h3>
@@ -180,7 +182,9 @@ export default function Home() {
                 <div className="rounded-xl border border-[#e8dcc8] bg-[#f5f1ed] p-6 transition-all hover:shadow-lg hover:border-[#d4a574]">
                   <div className="flex items-start gap-4">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#d4a574] text-white">
-                      <span className="text-xl">🤝</span>
+                      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
                     </div>
                     <div>
                       <h3 className="text-lg font-semibold text-[#1a2e1a]">Volunteers</h3>
@@ -194,7 +198,9 @@ export default function Home() {
                 <div className="rounded-xl border border-[#e8dcc8] bg-[#f5f1ed] p-6 transition-all hover:shadow-lg hover:border-[#d4a574]">
                   <div className="flex items-start gap-4">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#4a7c2e] text-white">
-                      <span className="text-xl">🏪</span>
+                      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
                     </div>
                     <div>
                       <h3 className="text-lg font-semibold text-[#1a2e1a]">Local Pantries</h3>
@@ -229,24 +235,24 @@ export default function Home() {
 
             <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-3">
               {[
-                {
-                  number: '1',
-                  title: 'Post Surplus Food',
-                  description: 'Share your extra produce, prepared meals, or pantry items. Add details like location, quantity, and pickup instructions.',
-                  icon: '📤'
-                },
-                {
-                  number: '2',
-                  title: 'Claim Safely Nearby',
-                  description: 'Browse real-time listings in your area. Connect with neighbors, volunteers, or local pantries to coordinate pickup.',
-                  icon: '📍'
-                },
-                {
-                  number: '3',
-                  title: 'Support Local Pantries',
-                  description: 'Direct donations flow to community pantries, ensuring food reaches those who need it most.',
-                  icon: '❤️'
-                }
+              {
+                number: '1',
+                title: 'Post Surplus Food',
+                description: 'Share your extra produce, prepared meals, or pantry items. Add details like location, quantity, and pickup instructions.',
+                icon: null
+              },
+              {
+                number: '2',
+                title: 'Claim Safely Nearby',
+                description: 'Browse real-time listings in your area. Connect with neighbors, volunteers, or local pantries to coordinate pickup.',
+                icon: null
+              },
+              {
+                number: '3',
+                title: 'Support Local Pantries',
+                description: 'Direct donations flow to community pantries, ensuring food reaches those who need it most.',
+                icon: null
+              }
               ].map((step, index) => (
                 <motion.div
                   key={step.number}
@@ -260,7 +266,6 @@ export default function Home() {
                   <div className="absolute -top-4 -left-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#2d5016] text-2xl font-bold text-white shadow-lg">
                     {step.number}
                   </div>
-                  <div className="text-4xl mb-4">{step.icon}</div>
                   <h3 className="text-xl font-semibold text-[#1a2e1a] mb-3">
                     {step.title}
                   </h3>

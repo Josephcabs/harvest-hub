@@ -94,6 +94,29 @@ export default function CreateListingPage() {
         throw new Error('Please sign in to create a listing');
       }
 
+      // Ensure profile exists - check if profile exists, create if not
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', user.id)
+        .single();
+
+      if (profileError && profileError.code === 'PGRST116') {
+        // Profile doesn't exist, create it
+        const { error: createProfileError } = await supabase
+          .from('profiles')
+          .insert({
+            id: user.id,
+            email: user.email,
+          });
+
+        if (createProfileError) {
+          throw new Error(`Failed to create profile: ${createProfileError.message}`);
+        }
+      } else if (profileError) {
+        throw new Error(`Failed to check profile: ${profileError.message}`);
+      }
+
       // Validate required fields
       if (!formData.title.trim()) {
         throw new Error('Title is required');
