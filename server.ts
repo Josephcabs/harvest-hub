@@ -42,6 +42,14 @@ io.on("connection", (socket: Socket) => {
     socket.emit("message", message);
   });
 
+  socket.on("claim_created", (data: { claimId: string; listingId: string; ownerId: string }) => {
+    // Notify the listing owner about the new claim
+    io.to(data.ownerId).emit("claim_created", {
+      claimId: data.claimId,
+      listingId: data.listingId,
+    });
+  });
+
   socket.on("disconnect", () => {});
 });
 

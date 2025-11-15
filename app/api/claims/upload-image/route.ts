@@ -1,13 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createServerClient } from '@supabase/ssr';
 import { getImageCategoryPrediction } from '@/lib/aiImageChecker';
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient();
+    const authHeader = req.headers.get('authorization');
+    
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          get(name: string) {
+            const value = req.cookies.get(name)?.value;
+            return value;
+          },
+          set() {
+            // Route handlers do not mutate cookies in this handler.
+          },
+          remove() {
+            // Route handlers do not mutate cookies in this handler.
+          },
+        },
+        global: {
+          headers: authHeader ? {
+            Authorization: authHeader,
+          } : {},
+        },
+      }
+    );
     
     // Get authenticated user
     const { data: { user }, error: authError } = await supabase.auth.getUser();
+    
     if (authError || !user) {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -137,10 +162,16 @@ export async function POST(req: NextRequest) {
       .from('claims.images')
       .getPublicUrl(uploadData.path);
 
-    // Update claim with image URL
+    // Update claim with image URL and AI results
     const { error: updateError } = await supabase
       .from('claims')
-      .update({ image_url: publicUrl })
+      .update({
+        image_url: publicUrl,
+        ai_label: aiResult.ai_label,
+        ai_confidence: aiResult.ai_confidence,
+        ai_similarity: aiResult.similarity,
+        ai_flag: aiResult.flag,
+      })
       .eq('id', claimId)
       .eq('claimer_id', user.id);
 

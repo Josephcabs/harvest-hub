@@ -44,6 +44,10 @@ export interface Claim {
   fulfilled_at: string | null;
   verification_code: string;
   image_url: string | null;
+  ai_label: string | null;
+  ai_confidence: number | null;
+  ai_similarity: number | null;
+  ai_flag: string | null;
 }
 
 export interface Message {
@@ -91,6 +95,10 @@ export interface Database {
           fulfilled_at?: string | null;
           verification_code?: string;
           image_url?: string | null;
+          ai_label?: string | null;
+          ai_confidence?: number | null;
+          ai_similarity?: number | null;
+          ai_flag?: string | null;
         };
         Update: Partial<Omit<Claim, 'id'>>;
       };
