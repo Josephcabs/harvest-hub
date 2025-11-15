@@ -254,7 +254,7 @@ export default function ListingsPage() {
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                      {listing.category} {listing.quantity && `• ${listing.quantity} lbs`}
+                      {listing.category} {listing.quantity && `• ${listing.quantity}`}
                     </p>
                     {listing.description && (
                       <p className="mt-2 text-zinc-700 dark:text-zinc-300">{listing.description}</p>

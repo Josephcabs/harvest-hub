@@ -39,7 +39,11 @@ export default function AuthPage() {
         if (error) throw error;
 
         if (data.user) {
-          setMessage('Account created! Check your email to verify your account, or sign in if verification is not required.');
+          if (data.session) {
+            setMessage('Account created! You are signed in.');
+          } else {
+            setMessage('Account created! Please check your email to verify your account before signing in.');
+          }
           setTimeout(() => {
             setIsSignUp(false);
             setEmail('');
