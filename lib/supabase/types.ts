@@ -43,6 +43,16 @@ export interface Claim {
   claimed_at: string;
   fulfilled_at: string | null;
   verification_code: string;
+  image_url: string | null;
+}
+
+export interface Message {
+  id: string;
+  listing_id: string | null;
+  from_user_id: string;
+  to_user_id: string;
+  message: string;
+  created_at: string;
 }
 
 // Database schema types for Supabase
@@ -80,8 +90,21 @@ export interface Database {
           claimed_at?: string;
           fulfilled_at?: string | null;
           verification_code?: string;
+          image_url?: string | null;
         };
         Update: Partial<Omit<Claim, 'id'>>;
+      };
+      messages: {
+        Row: Message;
+        Insert: {
+          id?: string;
+          listing_id?: string | null;
+          from_user_id: string;
+          to_user_id: string;
+          message: string;
+          created_at?: string;
+        };
+        Update: Partial<Omit<Message, 'id'>>;
       };
     };
     Enums: {

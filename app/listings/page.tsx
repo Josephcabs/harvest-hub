@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase/client';
-import type { Listing, Profile } from '@/lib/supabase/types';
+import type { Listing } from '@/lib/supabase/types';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 export default function ListingsPage() {
   const [listings, setListings] = useState<Listing[]>([]);
@@ -18,6 +19,7 @@ export default function ListingsPage() {
     zipcode: '',
     instructions: '',
   });
+  const router = useRouter();
 
   useEffect(() => {
     checkUser();
@@ -107,6 +109,26 @@ export default function ListingsPage() {
     } catch (error: any) {
       alert('Error creating claim: ' + error.message);
     }
+  };
+
+  const handleStartChat = (partnerId: string | null, listing: Listing) => {
+    if (!user) {
+      alert('Please sign in to chat about listings');
+      return;
+    }
+
+    if (!partnerId) {
+      alert('No conversation partner is available for this listing yet.');
+      return;
+    }
+
+    const params = new URLSearchParams({
+      partnerId,
+      listingId: listing.id,
+      listingTitle: listing.title,
+    });
+
+    router.push(`/messages?${params.toString()}`);
   };
 
   const getStatusColor = (status: string) => {
@@ -241,7 +263,7 @@ export default function ListingsPage() {
                 key={listing.id}
                 className="rounded-lg bg-white dark:bg-zinc-900 p-6 shadow"
               >
-                <div className="flex items-start justify-between">
+                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                   <div className="flex-1">
                     <div className="flex items-center gap-3">
                       <h3 className="text-xl font-semibold text-black dark:text-zinc-50">
@@ -273,14 +295,32 @@ export default function ListingsPage() {
                       Posted {new Date(listing.created_at).toLocaleDateString()}
                     </p>
                   </div>
-                  {listing.status === 'available' && user && user.id !== listing.posted_by_id && (
-                    <button
-                      onClick={() => handleClaimListing(listing.id)}
-                      className="ml-4 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700"
-                    >
-                      Claim
-                    </button>
-                  )}
+                  <div className="flex flex-col gap-2 md:items-end">
+                    {user && user.id !== listing.posted_by_id && (
+                      <button
+                        onClick={() => handleStartChat(listing.posted_by_id, listing)}
+                        className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-black transition hover:border-zinc-300 dark:border-zinc-700 dark:bg-transparent dark:text-white"
+                      >
+                        Chat with poster
+                      </button>
+                    )}
+                    {user && user.id === listing.posted_by_id && listing.claimed_by_id && (
+                      <button
+                        onClick={() => handleStartChat(listing.claimed_by_id, listing)}
+                        className="rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-black transition hover:border-zinc-300 dark:border-zinc-700 dark:bg-transparent dark:text-white"
+                      >
+                        Chat with claimer
+                      </button>
+                    )}
+                    {listing.status === 'available' && user && user.id !== listing.posted_by_id && (
+                      <button
+                        onClick={() => handleClaimListing(listing.id)}
+                        className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700"
+                      >
+                        Claim
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))
