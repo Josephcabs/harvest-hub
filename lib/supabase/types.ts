@@ -36,6 +36,28 @@ export interface Listing {
   updated_at: string;
   claimed_by_id: string | null;
 }
+export interface Claim {
+  id: string;
+  listing_id: string;
+  claimer_id: string;
+  claimed_at: string;
+  fulfilled_at: string | null;
+  verification_code: string;
+  image_url: string | null;
+  ai_label: string | null;
+  ai_confidence: number | null;
+  ai_similarity: number | null;
+  ai_flag: string | null;
+}
+
+export interface Message {
+  id: string;
+  listing_id: string | null;
+  from_user_id: string;
+  to_user_id: string;
+  message: string;
+  created_at: string;
+}
 
 // Database schema types for Supabase
 export interface Database {
@@ -63,10 +85,38 @@ export interface Database {
           updated_at?: string;
         };
       };
+      claims: {
+        Row: Claim;
+        Insert: {
+          id?: string;
+          listing_id: string;
+          claimer_id: string;
+          claimed_at?: string;
+          fulfilled_at?: string | null;
+          verification_code?: string;
+          image_url?: string | null;
+          ai_label?: string | null;
+          ai_confidence?: number | null;
+          ai_similarity?: number | null;
+          ai_flag?: string | null;
+        };
+        Update: Partial<Omit<Claim, 'id'>>;
+      };
+      messages: {
+        Row: Message;
+        Insert: {
+          id?: string;
+          listing_id?: string | null;
+          from_user_id: string;
+          to_user_id: string;
+          message: string;
+          created_at?: string;
+        };
+        Update: Partial<Omit<Message, 'id'>>;
+      };
     };
     Enums: {
       listing_status: ListingStatus;
     };
   };
 }
-

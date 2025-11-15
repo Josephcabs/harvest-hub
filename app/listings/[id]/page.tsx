@@ -12,7 +12,7 @@ import Footer from '@/components/Footer';
 export default function ListingDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const listingId = params.id as string;
+  const listingId = params?.id as string;
   
   const [listing, setListing] = useState<Listing | null>(null);
   const [postedByProfile, setPostedByProfile] = useState<Profile | null>(null);
